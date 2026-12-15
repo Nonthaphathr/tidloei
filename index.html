@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ติดเลย! — กระดานโพสอิทสะท้อนคิด</title>
+<meta name="theme-color" content="#d81b60">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+:root{--pink:#d81b60;--pink2:#ad1457;--ink:#3b1c2b;--glass:rgba(255,255,255,.78);--w:210px;--h:190px;--bgop:.6}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;font-family:'Mali','Sarabun',sans-serif;color:var(--ink);background:#fff0f5}
+button{font-family:inherit;cursor:pointer;border:0}
+input,textarea,select{font-family:inherit;color:var(--ink)}
+#bgbase{position:fixed;inset:0;background:radial-gradient(circle at 20% 15%,#ffe3ee 0,#fff5f9 45%,#ffeef4 100%)}
+#bgbase::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(216,27,96,.10) 1.5px,transparent 1.6px);background-size:26px 26px}
+#bg{position:fixed;inset:0;background-size:cover;background-position:center;opacity:var(--bgop);transition:opacity .3s}
+.hidden{display:none!important}
+.btn{background:var(--pink);color:#fff;padding:9px 16px;border-radius:999px;font-weight:700;font-size:15px;box-shadow:0 3px 0 var(--pink2);transition:.15s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px)}.btn:active{transform:translateY(2px);box-shadow:none}
+.btn.ghost{background:#fff;color:var(--pink);box-shadow:0 3px 0 #f3c1d4;border:1.5px solid #f3c1d4}
+.btn.sm{padding:6px 12px;font-size:13px}
+.btn.on{background:#2e7d32;box-shadow:0 3px 0 #1b5e20}
+.btn.off{background:#757575;box-shadow:0 3px 0 #424242}
+/* top bar */
+#bar{position:fixed;top:10px;left:10px;right:10px;z-index:50;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--glass);backdrop-filter:blur(10px);padding:8px 12px;border-radius:18px;box-shadow:0 6px 24px rgba(173,20,87,.18);transition:opacity .6s}
+body.idle #bar{opacity:0;pointer-events:none}
+#bar .logo{font-weight:700;font-size:22px;color:var(--pink);margin-right:6px}
+#bar select{padding:7px 10px;border-radius:12px;border:1.5px solid #f3c1d4;background:#fff;font-size:14px;max-width:200px}
+#tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{padding:6px 12px;border-radius:999px;background:#fff;border:1.5px solid #f3c1d4;font-size:13px;color:var(--pink2);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab.act{background:var(--pink);color:#fff;border-color:var(--pink)}
+.sp{flex:1}
+#cnt{font-weight:700;color:var(--pink2);font-size:14px}
+/* board */
+#board{position:fixed;inset:0;overflow:hidden}
+#qbanner{position:absolute;top:84px;left:50%;transform:translateX(-50%);width:min(90vw,980px);text-align:center;z-index:2;pointer-events:none}
+#qbanner .t{display:inline-block;background:rgba(255,255,255,.82);backdrop-filter:blur(6px);padding:10px 26px;border-radius:22px;font-size:clamp(20px,3vw,34px);font-weight:700;color:var(--pink2);box-shadow:0 6px 20px rgba(173,20,87,.15)}
+#empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;font-size:22px;color:#b07a92;pointer-events:none;z-index:1}
+.note{position:absolute;width:var(--w);height:var(--h);z-index:5;touch-action:none;animation:slap .7s cubic-bezier(.2,1.2,.4,1) backwards;animation-delay:var(--ad,0s)}
+.note-in{position:relative;width:100%;height:100%;background:var(--c);border-radius:4px 4px 14px 4px;padding:22px 14px 26px;box-shadow:0 10px 18px rgba(80,20,50,.22),inset 0 -26px 30px -26px rgba(0,0,0,.12);transform:rotate(var(--r));display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;overflow:hidden;transition:transform .25s,box-shadow .25s;animation:floaty var(--dur,7s) ease-in-out infinite alternate;animation-delay:var(--del,0s);animation-play-state:paused;cursor:grab;user-select:none}
+.note-in::before{content:"";position:absolute;top:-6px;left:50%;width:60px;height:20px;margin-left:-30px;background:rgba(255,255,255,.55);transform:rotate(-3deg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.note-in::after{content:"";position:absolute;right:0;bottom:0;border-style:solid;border-width:0 0 22px 22px;border-color:transparent transparent rgba(255,255,255,.55) transparent;filter:drop-shadow(-2px -2px 2px rgba(0,0,0,.12))}
+body.idle .note-in{animation-play-state:running}
+.note:hover{z-index:20}.note:hover .note-in{transform:rotate(0deg) scale(1.07);box-shadow:0 16px 28px rgba(80,20,50,.3)}
+.note.drag{z-index:40}.note.drag .note-in{cursor:grabbing;transform:rotate(0) scale(1.1)}
+.note .txt{font-weight:600;line-height:1.35;word-break:break-word;overflow:hidden;max-height:100%}
+.note .by{position:absolute;left:12px;right:30px;bottom:6px;font-size:12px;opacity:.65;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.shuffling .note:not(.spot) .note-in{opacity:.28;filter:saturate(.5)}
+.note.spot{z-index:60}.note.spot .note-in{transform:rotate(0) scale(1.28);box-shadow:0 0 0 6px #fff,0 0 40px 12px rgba(255,64,129,.75);opacity:1}
+.note.winner .note-in{animation:pulse .6s ease-in-out infinite alternate}
+@keyframes slap{0%{transform:translateY(-110vh) scale(1.8) rotate(-30deg);opacity:0}55%{opacity:1}78%{transform:translateY(0) scale(.9)}100%{transform:none}}
+@keyframes floaty{0%{transform:translate(0,0) rotate(var(--r))}50%{transform:translate(var(--dx),var(--dy)) rotate(calc(var(--r) + var(--dr)))}100%{transform:translate(calc(var(--dx) * -.7),calc(var(--dy) * -1)) rotate(calc(var(--r) - var(--dr)))}}
+@keyframes pulse{from{transform:rotate(0) scale(1.28)}to{transform:rotate(0) scale(1.38)}}
+/* modal */
+.modal{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(59,28,43,.55);backdrop-filter:blur(6px);animation:fade .25s}
+.box{background:#fff;border-radius:22px;padding:22px;width:min(94vw,640px);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:pop .35s cubic-bezier(.2,1.3,.4,1)}
+.box h2{color:var(--pink2);margin-bottom:12px;font-size:22px}
+.box label{display:block;font-weight:700;margin:12px 0 4px;font-size:14px}
+.box input[type=text],.box textarea,.box select{width:100%;padding:10px 12px;border:1.5px solid #f3c1d4;border-radius:12px;font-size:16px;background:#fffafc}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0}
+.row input[type=text]{flex:1}
+.hint{font-size:12px;color:#8e6a7d;margin-top:4px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{transform:scale(.6) translateY(40px);opacity:0}to{transform:none;opacity:1}}
+#zoom .card{position:relative;width:min(92vw,720px);min-height:min(60vh,460px);background:var(--c);border-radius:6px 6px 26px 6px;padding:48px 36px 56px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;box-shadow:0 30px 70px rgba(0,0,0,.4);animation:zoomin .5s cubic-bezier(.2,1.25,.4,1);transform:rotate(-1.2deg)}
+#zoom .card::before{content:"";position:absolute;top:-12px;left:50%;width:120px;height:34px;margin-left:-60px;background:rgba(255,255,255,.6);transform:rotate(-2deg);box-shadow:0 2px 6px rgba(0,0,0,.2)}
+#zoom .ztxt{font-size:clamp(28px,5vw,54px);font-weight:700;line-height:1.35;word-break:break-word}
+#zoom .zby{position:absolute;right:26px;bottom:18px;font-size:18px;opacity:.7}
+#zoom .zq{position:absolute;left:26px;top:20px;right:26px;font-size:15px;opacity:.6;text-align:left}
+#zoom .zctl{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:10px;z-index:3}
+#zoom .nav{position:absolute;top:50%;font-size:34px;background:rgba(255,255,255,.85);width:52px;height:52px;border-radius:50%;color:var(--pink);transform:translateY(-50%)}
+@keyframes zoomin{from{transform:scale(.3) rotate(-18deg);opacity:0}to{transform:rotate(-1.2deg);opacity:1}}
+#qrbox{text-align:center}#qrbox svg{width:min(70vw,380px);height:auto;background:#fff;padding:10px;border-radius:14px;border:3px solid var(--pink)}
+#qrbox .url{font-size:13px;word-break:break-all;color:#6d4a5c;margin:8px 0}
+#confetti{position:fixed;inset:0;z-index:200;pointer-events:none}
+/* student */
+#student{position:fixed;inset:0;overflow:auto;padding:18px;display:flex;align-items:flex-start;justify-content:center}
+#student .sbox{width:min(96vw,520px);background:var(--glass);backdrop-filter:blur(8px);border-radius:26px;padding:22px;box-shadow:0 14px 40px rgba(173,20,87,.22);margin-top:2vh}
+#student h1{font-size:28px;color:var(--pink);margin-bottom:4px}
+#student .sub{color:#8e6a7d;font-size:14px;margin-bottom:12px}
+#student textarea{width:100%;min-height:130px;padding:14px;font-size:20px;border:2px solid #f3c1d4;border-radius:16px;resize:vertical;background:#fff}
+#student input[type=text]{width:100%;padding:12px;font-size:17px;border:2px solid #f3c1d4;border-radius:14px;background:#fff;margin-top:8px}
+.qchips{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.qchip{text-align:left;padding:12px 14px;border-radius:16px;background:#fff;border:2px solid #f3c1d4;font-size:17px;font-weight:600;color:var(--ink)}
+.qchip.act{background:#ffe3ee;border-color:var(--pink)}
+.sw{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.sw i{width:38px;height:38px;border-radius:10px;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;display:block}
+.sw i.act{outline:3px solid var(--pink);transform:scale(1.12)}
+#student .send{width:100%;padding:15px;font-size:22px;margin-top:10px}
+#thanks{text-align:center;padding:30px 10px}
+#thanks .big{font-size:64px;animation:pop .5s}
+#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:20px}
+#login h1{font-size:clamp(40px,8vw,72px);color:var(--pink);text-shadow:0 4px 0 #fff}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#3b1c2b;color:#fff;padding:10px 20px;border-radius:999px;z-index:300;opacity:0;transition:.3s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body class="idle-init">
+<div id="bgbase"></div><div id="bg"></div>
+
+<!-- login -->
+<div id="login" class="hidden">
+  <h1>📌 ติดเลย!</h1>
+  <p style="font-size:20px">กระดานโพสอิทสะท้อนคิด สำหรับครู</p>
+  <button class="btn" id="btnLogin" style="font-size:20px;padding:14px 28px">เข้าสู่ระบบครูด้วย Google</button>
+  <p id="loginMsg" style="color:#c62828"></p>
+</div>
+
+<!-- student -->
+<div id="student" class="hidden"><div class="sbox">
+  <h1>📌 ติดเลย!</h1>
+  <div class="sub" id="sTitle"></div>
+  <div id="sForm">
+    <div class="qchips" id="sQs"></div>
+    <textarea id="sText" maxlength="200" placeholder="พิมพ์ความเห็นของเธอที่นี่..."></textarea>
+    <div class="hint" style="text-align:right"><span id="sCnt">0</span>/200</div>
+    <input type="text" id="sName" maxlength="24" placeholder="ชื่อเล่น (ไม่ใส่ก็ได้)">
+    <div class="sw" id="sSw"></div>
+    <button class="btn send" id="sSend">ติดเลย! 📌</button>
+  </div>
+  <div id="thanks" class="hidden"><div class="big">🎉</div><h2 style="color:#d81b60;margin:8px 0">โพสอิทของเธอติดบนกระดานแล้ว!</h2><button class="btn" id="sAgain">ส่งอีกใบ</button></div>
+  <div id="sClosed" class="hidden" style="text-align:center;padding:24px;font-size:20px">🔒 ครูปิดรับความเห็นแล้ว</div>
+  <div id="sNone" class="hidden" style="text-align:center;padding:24px;font-size:20px">ไม่พบห้องนี้ 😢 ลองสแกน QR ใหม่อีกครั้ง</div>
+</div></div>
+
+<!-- teacher dashboard -->
+<div id="dash" class="hidden">
+  <div id="bar">
+    <span class="logo">📌 ติดเลย!</span>
+    <select id="selSession" title="เลือกห้อง"></select>
+    <button class="btn ghost sm" id="btnNew">＋ ห้องใหม่</button>
+    <div id="tabs"></div>
+    <span class="sp"></span>
+    <span id="cnt"></span>
+    <button class="btn sm" id="btnQR">📱 QR</button>
+    <button class="btn sm" id="btnRand">🎲 สุ่ม</button>
+    <button class="btn sm on" id="btnOpen">รับอยู่</button>
+    <button class="btn ghost sm" id="btnMusic">🎵</button>
+    <button class="btn ghost sm" id="btnSet">⚙ ตั้งค่า</button>
+    <button class="btn ghost sm" id="btnFs">⛶</button>
+    <button class="btn ghost sm" id="btnOut">ออก</button>
+  </div>
+  <div id="board">
+    <div id="qbanner"><span class="t" id="qtxt"></span></div>
+    <div id="empty">ยังไม่มีโพสอิท — ให้นักเรียนสแกน QR ได้เลย 📱</div>
+  </div>
+</div>
+
+<div id="modalHost"></div>
+<canvas id="confetti"></canvas>
+<audio id="bgm" loop></audio>
+<div id="toast"></div>
+
+<script>
+/* ===== Firebase (hub: krunon-hub-1, ข้อมูลอยู่ใต้ apps/tidloei) ===== */
+const FB_CONFIG = {apiKey:"AIzaSyCd6QSrWib8_GnNxU_1T3ffiI9ke4bYOVg",authDomain:"krunon-hub-1.firebaseapp.com",projectId:"krunon-hub-1",storageBucket:"krunon-hub-1.firebasestorage.app",messagingSenderId:"740072221584",appId:"1:740072221584:web:bfbd72782fee67b9962115"};
+const APP_SLUG='tidloei';
+const TEACHERS=['nonthaphathr@gmail.com'];
+firebase.initializeApp(FB_CONFIG);
+const auth=firebase.auth(), db=firebase.firestore();
+const sessCol=()=>db.collection('apps').doc(APP_SLUG).collection('sessions');
+const notesCol=sid=>sessCol().doc(sid).collection('notes');
+const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
+
+const $=id=>document.getElementById(id);
+const COLORS=['#fff176','#ff8a80','#80d8ff','#b9f6ca','#ffd180','#ea80fc','#f8bbd0','#c5e1a5'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)}
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rnd(seed,i){const x=Math.sin(seed*12.9898+i*78.233)*43758.5453;return x-Math.floor(x)}
+function uid(){return Math.random().toString(36).slice(2,8)}
+
+/* ===== IndexedDB (พื้นหลัง/เพลง เก็บในเครื่องครู) ===== */
+const idb={db:null,open(){return new Promise((res,rej)=>{if(this.db)return res(this.db);const r=indexedDB.open('tidloei',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
+ async get(k){const d=await this.open();return new Promise(res=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})},
+ async set(k,v){const d=await this.open();return new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res()})},
+ async del(k){const d=await this.open();return new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=()=>res()})}};
+
+/* ===== routing ===== */
+const params=new URLSearchParams(location.search);
+const studentSid=params.get('s');
+if(studentSid){initStudent(studentSid)}else{initTeacher()}
+
+/* ===== STUDENT ===== */
+async function initStudent(sid){
+  $('student').classList.remove('hidden');
+  let sess=null;
+  try{const d=await sessCol().doc(sid).get();if(d.exists)sess=d.data()}catch(e){console.error(e)}
+  if(!sess){$('sForm').classList.add('hidden');$('sNone').classList.remove('hidden');return}
+  $('sTitle').textContent=sess.title||'';
+  const qs=sess.questions&&sess.questions.length?sess.questions:[{id:'q1',text:'วันนี้ได้เรียนรู้อะไร 1 อย่าง'}];
+  let qid=qs[0].id,color=COLORS[Math.floor(Math.random()*COLORS.length)],last=0;
+  const drawQ=()=>{$('sQs').innerHTML=qs.map(q=>`<button class="qchip ${q.id===qid?'act':''}" data-q="${esc(q.id)}">${esc(q.text)}</button>`).join('');
+    $('sQs').querySelectorAll('.qchip').forEach(b=>b.onclick=()=>{qid=b.dataset.q;drawQ()})};
+  drawQ();
+  const drawSw=()=>{$('sSw').innerHTML=COLORS.map(c=>`<i style="background:${c}" class="${c===color?'act':''}" data-c="${c}"></i>`).join('');
+    $('sSw').querySelectorAll('i').forEach(i=>i.onclick=()=>{color=i.dataset.c;drawSw()})};
+  drawSw();
+  $('sName').value=localStorage.getItem('tl_name')||'';
+  $('sText').oninput=()=>$('sCnt').textContent=$('sText').value.length;
+  if(sess.closed){$('sForm').classList.add('hidden');$('sClosed').classList.remove('hidden')}
+  $('sSend').onclick=async()=>{
+    const text=$('sText').value.trim();
+    if(!text){toast('พิมพ์ความเห็นก่อนนะ');return}
+    if(Date.now()-last<3000){toast('รอสักครู่ก่อนส่งใบถัดไป');return}
+    try{
+      const fresh=await sessCol().doc(sid).get();
+      if(fresh.exists&&fresh.data().closed){$('sForm').classList.add('hidden');$('sClosed').classList.remove('hidden');return}
+    }catch(e){}
+    const name=$('sName').value.trim();localStorage.setItem('tl_name',name);
+    $('sSend').disabled=true;
+    try{
+      await notesCol(sid).add({text,name,color,q:qid,x:4+Math.random()*80,y:4+Math.random()*80,createdAt:TS()});
+      last=Date.now();$('sText').value='';$('sCnt').textContent='0';
+      $('sForm').classList.add('hidden');$('thanks').classList.remove('hidden');burst();
+    }catch(e){console.error(e);toast('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง')}
+    $('sSend').disabled=false;
+  };
+  $('sAgain').onclick=()=>{$('thanks').classList.add('hidden');$('sForm').classList.remove('hidden')};
+}
+
+/* ===== TEACHER ===== */
+let me=null,sessions=[],cur=null,curQ='all',notes=new Map(),unsubNotes=null,firstLoad=true,drawn=new Set();
+function initTeacher(){
+  applyBgSettings();
+  $('btnLogin').onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>{$('loginMsg').textContent='เข้าสู่ระบบไม่สำเร็จ: '+e.code});
+  $('btnOut').onclick=()=>auth.signOut();
+  auth.onAuthStateChanged(u=>{
+    if(!u){$('login').classList.remove('hidden');$('dash').classList.add('hidden');return}
+    if(!TEACHERS.includes((u.email||'').toLowerCase())){$('loginMsg').textContent='บัญชี '+u.email+' ไม่ได้รับสิทธิ์โหมดครู';auth.signOut();return}
+    me=u;$('login').classList.add('hidden');$('dash').classList.remove('hidden');startDash();
+  });
+}
+let dashStarted=false;
+function startDash(){
+  if(dashStarted)return;dashStarted=true;
+  wireBar();loadSessions();
+  window.addEventListener('resize',()=>layoutAll());
+}
+function wireBar(){
+  $('btnNew').onclick=newSessionDialog;
+  $('btnQR').onclick=showQR;
+  $('btnRand').onclick=randomPick;
+  $('btnSet').onclick=settingsDialog;
+  $('btnOpen').onclick=async()=>{if(!cur)return;await sessCol().doc(cur.id).update({closed:!cur.closed});};
+  $('btnMusic').onclick=toggleMusic;
+  $('btnFs').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()};
+  $('selSession').onchange=()=>selectSession($('selSession').value);
+}
+function loadSessions(){
+  sessCol().where('owner','==',me.email.toLowerCase()).onSnapshot(snap=>{
+    sessions=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+    const sel=$('selSession');sel.innerHTML=sessions.map(s=>`<option value="${esc(s.id)}">${esc(s.title||'(ไม่มีชื่อ)')}</option>`).join('');
+    if(!sessions.length){cur=null;if(unsubNotes)unsubNotes();clearBoard();newSessionDialog(true);return}
+    const want=(cur&&sessions.find(s=>s.id===cur.id))?cur.id:(localStorage.getItem('tl_last')&&sessions.find(s=>s.id===localStorage.getItem('tl_last'))?localStorage.getItem('tl_last'):sessions[0].id);
+    if(!cur||cur.id!==want)selectSession(want);else{cur=sessions.find(s=>s.id===want);sel.value=want;drawTabs();drawOpen()}
+  },e=>{console.error(e);toast('โหลดห้องไม่ได้ (ตรวจสิทธิ์/rules)')});
+}
+function selectSession(id){
+  cur=sessions.find(s=>s.id===id);if(!cur)return;
+  localStorage.setItem('tl_last',id);$('selSession').value=id;curQ='all';drawTabs();drawOpen();
+  if(unsubNotes)unsubNotes();clearBoard();firstLoad=true;drawn=new Set();
+  unsubNotes=notesCol(id).orderBy('createdAt').onSnapshot(snap=>{
+    let i=0;
+    snap.docChanges().forEach(ch=>{
+      const id=ch.doc.id,d=ch.doc.data({serverTimestamps:'estimate'});
+      if(ch.type==='removed'){notes.delete(id);const el=document.querySelector(`.note[data-id="${id}"]`);if(el)el.remove()}
+      else if(ch.type==='added'){notes.set(id,{id,...d});addNoteEl(notes.get(id),firstLoad?i++*0.045:0);if(!firstLoad)blip()}
+      else{notes.set(id,{id,...d});const el=document.querySelector(`.note[data-id="${id}"]`);if(el&&!el.classList.contains('drag'))placeEl(el,notes.get(id))}
+    });
+    firstLoad=false;refreshCount();
+  },e=>{console.error(e);toast('โหลดโพสอิทไม่ได้')});
+}
+function drawOpen(){const b=$('btnOpen');if(!cur)return;b.textContent=cur.closed?'ปิดรับ':'รับอยู่';b.className='btn sm '+(cur.closed?'off':'on')}
+function drawTabs(){
+  if(!cur)return;const qs=cur.questions||[];
+  $('tabs').innerHTML=`<button class="tab ${curQ==='all'?'act':''}" data-q="all">ทั้งหมด</button>`+qs.map((q,i)=>`<button class="tab ${curQ===q.id?'act':''}" data-q="${esc(q.id)}" title="${esc(q.text)}">${i+1}. ${esc(q.text)}</button>`).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{curQ=b.dataset.q;drawTabs();filterNotes()});
+  const q=qs.find(x=>x.id===curQ);$('qtxt').textContent=q?q.text:(qs.length===1?qs[0].text:(cur.title||''));
+}
+function clearBoard(){notes.clear();document.querySelectorAll('.note').forEach(n=>n.remove());refreshCount()}
+function refreshCount(){const v=visibleNotes().length;$('cnt').textContent=v+' ใบ';$('empty').classList.toggle('hidden',notes.size>0);
+  const s=notes.size<=18?1:notes.size<=40?.82:.66;document.documentElement.style.setProperty('--w',210*s+'px');document.documentElement.style.setProperty('--h',190*s+'px');layoutAll()}
+function visibleNotes(){return [...notes.values()].filter(n=>curQ==='all'||n.q===curQ)}
+function filterNotes(){document.querySelectorAll('.note').forEach(el=>{const n=notes.get(el.dataset.id);el.style.display=(curQ==='all'||(n&&n.q===curQ))?'':'none'});refreshCount()}
+
+function addNoteEl(n,delay){
+  const el=document.createElement('div');el.className='note';el.dataset.id=n.id;
+  const seed=hash(n.id);
+  el.style.setProperty('--ad',delay+'s');
+  el.style.setProperty('--c',n.color||'#fff176');
+  el.style.setProperty('--r',((rnd(seed,1)-.5)*10).toFixed(1)+'deg');
+  el.style.setProperty('--dx',((rnd(seed,2)-.5)*34).toFixed(0)+'px');
+  el.style.setProperty('--dy',((rnd(seed,3)-.5)*30).toFixed(0)+'px');
+  el.style.setProperty('--dr',((rnd(seed,4)-.5)*7).toFixed(1)+'deg');
+  el.style.setProperty('--dur',(5+rnd(seed,5)*5).toFixed(1)+'s');
+  el.style.setProperty('--del',(-rnd(seed,6)*6).toFixed(1)+'s');
+  const len=(n.text||'').length;const fs=len<30?26:len<60?22:len<110?18:15;
+  el.innerHTML=`<div class="note-in"><div class="txt" style="font-size:${fs}px">${esc(n.text)}</div>${n.name?`<div class="by">– ${esc(n.name)}</div>`:''}</div>`;
+  $('board').appendChild(el);placeEl(el,n);wireNote(el);
+  if(curQ!=='all'&&n.q!==curQ)el.style.display='none';
+}
+function boardRect(){const w=document.documentElement.style.getPropertyValue('--w');return{W:innerWidth,H:innerHeight,nw:parseFloat(w)||210,nh:parseFloat(document.documentElement.style.getPropertyValue('--h'))||190}}
+function placeEl(el,n){const r=boardRect();const top0=140;
+  el.style.left=((n.x??50)/100*Math.max(0,r.W-r.nw-20)+10)+'px';
+  el.style.top=(top0+(n.y??50)/100*Math.max(0,r.H-r.nh-top0-14))+'px'}
+function layoutAll(){document.querySelectorAll('.note').forEach(el=>{const n=notes.get(el.dataset.id);if(n)placeEl(el,n)})}
+
+function wireNote(el){
+  let sx,sy,ox,oy,dragging=false,down=false;
+  el.addEventListener('pointerdown',e=>{if(e.button!==0)return;down=true;dragging=false;sx=e.clientX;sy=e.clientY;ox=el.offsetLeft;oy=el.offsetTop;el.setPointerCapture(e.pointerId)});
+  el.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(!dragging&&Math.hypot(dx,dy)>6){dragging=true;el.classList.add('drag')}
+    if(dragging){el.style.left=(ox+dx)+'px';el.style.top=(oy+dy)+'px'}});
+  el.addEventListener('pointerup',async e=>{down=false;if(!dragging)return;el.classList.remove('drag');dragging=false;
+    const r=boardRect(),top0=140;
+    const x=Math.min(100,Math.max(0,(el.offsetLeft-10)/Math.max(1,r.W-r.nw-20)*100));
+    const y=Math.min(100,Math.max(0,(el.offsetTop-top0)/Math.max(1,r.H-r.nh-top0-14)*100));
+    const n=notes.get(el.dataset.id);if(n){n.x=x;n.y=y}
+    try{await notesCol(cur.id).doc(el.dataset.id).update({x,y})}catch(err){console.error(err)}});
+  el.addEventListener('dblclick',()=>openZoom(el.dataset.id));
+}
+
+/* ===== zoom ===== */
+let zoomList=[],zoomIdx=0,zoomRandom=false;
+function openZoom(id,fromRandom){
+  zoomList=visibleNotes().sort((a,b)=>(a.createdAt?.seconds||0)-(b.createdAt?.seconds||0));
+  zoomIdx=Math.max(0,zoomList.findIndex(n=>n.id===id));zoomRandom=!!fromRandom;drawZoom();
+}
+function drawZoom(){
+  const n=zoomList[zoomIdx];if(!n){closeModal();return}
+  const q=(cur.questions||[]).find(x=>x.id===n.q);
+  $('modalHost').innerHTML=`<div class="modal" id="zoom"><div class="card" style="--c:${esc(n.color)}" onclick="event.stopPropagation()">
+   <div class="zq">${q?esc(q.text):''}</div><div class="ztxt">${esc(n.text)}</div><div class="zby">${n.name?'– '+esc(n.name):''}</div></div>
+   ${zoomRandom?'':`<button class="nav" style="left:16px" id="zPrev">‹</button><button class="nav" style="right:16px" id="zNext">›</button>`}
+   <div class="zctl">${zoomRandom?'<button class="btn" id="zAgain">🎲 สุ่มอีกครั้ง</button>':''}<button class="btn ghost" id="zDel">🗑 ลบ</button><button class="btn ghost" id="zClose">ปิด</button></div></div>`;
+  $('zoom').onclick=closeModal;$('zClose').onclick=e=>{e.stopPropagation();closeModal()};
+  if($('zPrev')){$('zPrev').onclick=e=>{e.stopPropagation();zoomIdx=(zoomIdx-1+zoomList.length)%zoomList.length;drawZoom()};$('zNext').onclick=e=>{e.stopPropagation();zoomIdx=(zoomIdx+1)%zoomList.length;drawZoom()}}
+  if($('zAgain'))$('zAgain').onclick=e=>{e.stopPropagation();closeModal();randomPick()};
+  let armed=false;$('zDel').onclick=async e=>{e.stopPropagation();if(!armed){armed=true;e.target.textContent='กดอีกครั้งเพื่อลบ';return}
+    try{await notesCol(cur.id).doc(n.id).delete();zoomList.splice(zoomIdx,1);if(zoomList.length&&!zoomRandom){zoomIdx%=zoomList.length;drawZoom()}else closeModal()}catch(err){toast('ลบไม่ได้')}};
+}
+function closeModal(){$('modalHost').innerHTML='';document.body.classList.remove('shuffling');document.querySelectorAll('.note.spot,.note.winner').forEach(e=>e.classList.remove('spot','winner'))}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeModal();
+  if($('zoom')&&!zoomRandom){if(e.key==='ArrowRight'){zoomIdx=(zoomIdx+1)%zoomList.length;drawZoom()}if(e.key==='ArrowLeft'){zoomIdx=(zoomIdx-1+zoomList.length)%zoomList.length;drawZoom()}}
+});
+
+/* ===== random ===== */
+let randBusy=false;
+function randomPick(){
+  if(randBusy)return;let pool=visibleNotes();if(!pool.length){toast('ยังไม่มีโพสอิทให้สุ่ม');return}
+  let rest=pool.filter(n=>!drawn.has(n.id));if(!rest.length){drawn=new Set();rest=pool;toast('สุ่มครบทุกใบแล้ว เริ่มรอบใหม่')}
+  const win=rest[Math.floor(Math.random()*rest.length)];drawn.add(win.id);
+  randBusy=true;document.body.classList.add('shuffling');document.body.classList.remove('idle');
+  let step=0,total=26+Math.floor(Math.random()*6),prev=null,order=pool.map(n=>n.id);
+  const tick=()=>{
+    if(prev)prev.classList.remove('spot');
+    const id=step>=total?win.id:order[Math.floor(Math.random()*order.length)];
+    const el=document.querySelector(`.note[data-id="${id}"]`);if(el){el.classList.add('spot');prev=el;tickSnd(step)}
+    step++;
+    if(step>total){el&&el.classList.add('winner');burst();setTimeout(()=>{randBusy=false;openZoom(win.id,true)},1100);return}
+    setTimeout(tick,50+Math.pow(step/total,2.4)*420);
+  };tick();
+}
+
+/* ===== QR ===== */
+function showQR(){
+  if(!cur)return;const url=location.origin+location.pathname+'?s='+cur.id;
+  const qr=qrcode(0,'M');qr.addData(url);qr.make();
+  $('modalHost').innerHTML=`<div class="modal" id="mq"><div class="box" id="qrbox" onclick="event.stopPropagation()"><h2>สแกนเพื่อส่งความเห็น</h2>${qr.createSvgTag({cellSize:8,margin:2,scalable:true})}
+  <div class="url">${esc(url)}</div><div style="font-weight:700;color:#ad1457;margin-bottom:10px">${esc(cur.title||'')}</div>
+  <div class="row" style="justify-content:center"><button class="btn sm" id="qCopy">คัดลอกลิงก์</button><button class="btn ghost sm" id="qOpen">เปิดหน้านักเรียน</button><button class="btn ghost sm" id="qClose">ปิด</button></div></div></div>`;
+  $('mq').onclick=closeModal;$('qClose').onclick=closeModal;
+  $('qCopy').onclick=()=>navigator.clipboard.writeText(url).then(()=>toast('คัดลอกลิงก์แล้ว'));
+  $('qOpen').onclick=()=>window.open(url,'_blank');
+}
+
+/* ===== new session ===== */
+function newSessionDialog(first){
+  $('modalHost').innerHTML=`<div class="modal"><div class="box" onclick="event.stopPropagation()"><h2>${first===true?'สร้างห้องแรกของคุณครู':'สร้างห้องใหม่'}</h2>
+   <label>ชื่อห้อง/คาบ</label><input type="text" id="nsTitle" placeholder="เช่น ม.1/1 หลักการสัมผัสกาพย์ยานี ๑๑">
+   <label>คำถามสะท้อนคิด (ตั้งเพิ่ม/แก้ภายหลังได้)</label><input type="text" id="nsQ" value="บอก 1 สิ่งที่ได้เรียนรู้วันนี้">
+   <div class="row" style="margin-top:14px;justify-content:flex-end">${first===true?'':'<button class="btn ghost" id="nsCancel">ยกเลิก</button>'}<button class="btn" id="nsOk">สร้างห้อง</button></div></div></div>`;
+  if($('nsCancel'))$('nsCancel').onclick=closeModal;
+  $('nsOk').onclick=async()=>{
+    const title=$('nsTitle').value.trim()||'ห้องใหม่',q=$('nsQ').value.trim()||'บอก 1 สิ่งที่ได้เรียนรู้วันนี้';
+    const ref=sessCol().doc();
+    await ref.set({title,owner:me.email.toLowerCase(),questions:[{id:'q'+uid(),text:q}],closed:false,createdAt:TS()});
+    localStorage.setItem('tl_last',ref.id);cur=null;closeModal();
+  };
+}
+
+/* ===== settings ===== */
+function settingsDialog(){
+  if(!cur)return;let qs=JSON.parse(JSON.stringify(cur.questions||[]));let title=cur.title||'';
+  const draw=async()=>{
+    const bgOp=localStorage.getItem('tl_bgop')??'0.6';const hasBg=!!(await idb.get('bg'));const mn=await idb.get('musicName');const vol=localStorage.getItem('tl_vol')??'0.5';
+    $('modalHost').innerHTML=`<div class="modal" id="mset"><div class="box" onclick="event.stopPropagation()"><h2>⚙ ตั้งค่า</h2>
+     <label>ชื่อห้อง</label><input type="text" id="stTitle" value="${esc(title)}">
+     <label>คำถาม (แสดงให้นักเรียน และแยกแท็บบนกระดาน)</label>
+     <div id="stQs">${qs.map((q,i)=>`<div class="row"><input type="text" data-i="${i}" value="${esc(q.text)}"><button class="btn ghost sm" data-up="${i}">↑</button><button class="btn ghost sm" data-del="${i}">✕</button></div>`).join('')}</div>
+     <button class="btn ghost sm" id="stAdd">＋ เพิ่มคำถาม</button>
+     <label style="margin-top:18px">🖼 ภาพพื้นหลัง</label>
+     <div class="row"><input type="file" id="bgFile" accept="image/*"><button class="btn ghost sm ${hasBg?'':'hidden'}" id="bgDel">ลบภาพ</button></div>
+     <label>ความโปร่งของภาพพื้นหลัง: <span id="bgOpV">${Math.round(bgOp*100)}</span>%</label>
+     <input type="range" id="bgOp" min="0" max="100" value="${Math.round(bgOp*100)}" style="width:100%">
+     <label style="margin-top:14px">🎵 เพลงประกอบ ${mn?'<span class="hint">('+esc(mn)+')</span>':''}</label>
+     <div class="row"><input type="file" id="muFile" accept="audio/*"><button class="btn ghost sm ${mn?'':'hidden'}" id="muDel">ลบเพลง</button></div>
+     <label>ระดับเสียง</label><input type="range" id="muVol" min="0" max="100" value="${Math.round(vol*100)}" style="width:100%">
+     <div class="hint">ภาพและเพลงเก็บในเบราว์เซอร์เครื่องนี้ (ไม่ขึ้นฐานข้อมูล) · กดปุ่ม 🎵 บนแถบเมนูเพื่อเปิด/หยุดเพลง</div>
+     <div class="row" style="margin-top:16px;justify-content:space-between"><button class="btn ghost sm" id="stClear">ล้างโพสอิททั้งห้อง</button><button class="btn ghost sm" id="stDelRoom">ลบห้องนี้</button><button class="btn" id="stSave">บันทึก</button></div></div></div>`;
+    $('mset').onclick=closeModal;
+    $('stQs').querySelectorAll('input[data-i]').forEach(i=>i.oninput=()=>qs[i.dataset.i].text=i.value);
+    $('stQs').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{title=$('stTitle').value;qs.splice(+b.dataset.del,1);draw()});
+    $('stQs').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0){title=$('stTitle').value;[qs[i-1],qs[i]]=[qs[i],qs[i-1]];draw()}});
+    $('stAdd').onclick=()=>{title=$('stTitle').value;qs.push({id:'q'+uid(),text:''});draw()};
+    $('bgOp').oninput=()=>{const v=$('bgOp').value/100;localStorage.setItem('tl_bgop',v);$('bgOpV').textContent=Math.round(v*100);applyBgSettings()};
+    $('bgFile').onchange=async()=>{const f=$('bgFile').files[0];if(!f)return;await idb.set('bg',await shrinkImage(f));await applyBgSettings();draw()};
+    $('bgDel').onclick=async()=>{await idb.del('bg');await applyBgSettings();draw()};
+    $('muFile').onchange=async()=>{const f=$('muFile').files[0];if(!f)return;if(f.size>40*1024*1024){toast('ไฟล์เพลงใหญ่เกิน 40 MB');return}await idb.set('music',f);await idb.set('musicName',f.name);await loadMusic();draw()};
+    $('muDel').onclick=async()=>{await idb.del('music');await idb.del('musicName');$('bgm').pause();$('bgm').removeAttribute('src');draw()};
+    $('muVol').oninput=()=>{const v=$('muVol').value/100;localStorage.setItem('tl_vol',v);$('bgm').volume=v};
+    $('stClear').onclick=async e=>{if(!e.target.dataset.a){e.target.dataset.a=1;e.target.textContent='กดอีกครั้งเพื่อล้าง';return}await wipeNotes();toast('ล้างโพสอิทแล้ว');closeModal()};
+    $('stDelRoom').onclick=async e=>{if(!e.target.dataset.a){e.target.dataset.a=1;e.target.textContent='กดอีกครั้งเพื่อลบห้อง';return}const id=cur.id;await wipeNotes();cur=null;await sessCol().doc(id).delete();localStorage.removeItem('tl_last');closeModal()};
+    $('stSave').onclick=async()=>{const t=$('stTitle').value.trim()||'ห้อง';const cleaned=qs.filter(q=>q.text.trim()).map(q=>({id:q.id,text:q.text.trim()}));
+      await sessCol().doc(cur.id).update({title:t,questions:cleaned});toast('บันทึกแล้ว');closeModal()};
+  };draw();
+}
+async function wipeNotes(){const snap=await notesCol(cur.id).get();let b=db.batch(),n=0;for(const d of snap.docs){b.delete(d.ref);if(++n%400===0){await b.commit();b=db.batch()}}await b.commit()}
+function shrinkImage(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,1920/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>res(b),'image/jpeg',.85)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
+let bgUrl=null;
+async function applyBgSettings(){
+  const op=localStorage.getItem('tl_bgop')??'0.6';document.documentElement.style.setProperty('--bgop',op);
+  const b=await idb.get('bg');if(bgUrl){URL.revokeObjectURL(bgUrl);bgUrl=null}
+  if(b){bgUrl=URL.createObjectURL(b);$('bg').style.backgroundImage=`url(${bgUrl})`}else $('bg').style.backgroundImage='none';
+}
+async function loadMusic(){const f=await idb.get('music');const a=$('bgm');a.volume=+(localStorage.getItem('tl_vol')??.5);if(f){a.src=URL.createObjectURL(f);return true}return false}
+async function toggleMusic(){const a=$('bgm');if(!a.src&&!(await loadMusic())){toast('ยังไม่ได้อัปโหลดเพลง (⚙ ตั้งค่า)');return}
+  if(a.paused){a.play().then(()=>{$('btnMusic').textContent='⏸';toast('เล่นเพลง')}).catch(()=>toast('เล่นเพลงไม่ได้'))}else{a.pause();$('btnMusic').textContent='🎵'}}
+
+/* ===== idle (เมาส์ไม่ขยับ → โพสอิทลอยเคลื่อนไหว) ===== */
+let idleT;function wake(){document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(!$('modalHost').innerHTML)document.body.classList.add('idle')},2500)}
+['mousemove','pointerdown','keydown','touchstart','wheel'].forEach(ev=>addEventListener(ev,wake,{passive:true}));wake();
+
+/* ===== sounds & confetti ===== */
+let ac;function tone(f,d=.08,v=.06,type='sine'){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function blip(){tone(660,.12,.05);setTimeout(()=>tone(880,.12,.04),70)}
+function tickSnd(i){tone(400+i*14,.05,.04,'triangle')}
+function burst(){
+  const c=$('confetti');c.width=innerWidth;c.height=innerHeight;const x=c.getContext('2d');
+  const P=[...Array(140)].map(()=>({x:innerWidth/2,y:innerHeight/2,vx:(Math.random()-.5)*18,vy:-Math.random()*16-4,r:Math.random()*8+4,c:COLORS[Math.floor(Math.random()*COLORS.length)],a:Math.random()*6}));
+  let t=0;(function f(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.45;p.a+=.2;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.r/2,-p.r/2,p.r,p.r*.6);x.restore()});if(++t<110)requestAnimationFrame(f);else x.clearRect(0,0,c.width,c.height)})();
+  if(!window.__s)tone(523,.12,.06),setTimeout(()=>tone(659,.12,.06),110),setTimeout(()=>tone(784,.2,.06),220);
+}
+</script>
+</body>
+</html>
